@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">FriendMap</string>
+    <string name="app_tagline">Your friends. Your map. Your choice.</string>
+    <string name="app_developer_credit">Developed by S&amp;S — SAYOD AND SUBHON</string>
+    <string name="auth_google_cta">Continue with Google</string>
+    <string name="auth_session_note">Your FriendMap account and profile persist across restarts via Firebase Authentication.</string>
+    <string name="cd_auth_hero">FriendMap night cartography artwork</string>
+    <string name="cd_location_sharing_status">Live location sharing status</string>
+    <string name="cd_qr_code">FriendMap QR code</string>
+</resources>

@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public FriendMap social profile without PII",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "username": { "type": "string", "description": "Unique lowercase FriendMap username" },
+        "displayName": { "type": "string", "description": "Public display name" },
+        "friendMapId": { "type": "string", "description": "Unique FriendMap ID code (FM-XXXXXX)" },
+        "bio": { "type": "string", "description": "Short status or bio" },
+        "avatarColorHex": { "type": "string", "description": "Hex accent color for avatar ring" },
+        "photoUrl": { "type": "string", "description": "Optional profile photo URL" },
+        "online": { "type": "boolean", "description": "Whether user is currently online in FriendMap" },
+        "locationSharingEnabled": { "type": "boolean", "description": "Voluntary live location sharing toggle" },
+        "lastSeenAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last activity" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of profile creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last profile update" }
+      },
+      "required": ["userId", "username", "displayName", "friendMapId", "avatarColorHex", "online", "locationSharingEnabled", "lastSeenAt", "createdAt", "updatedAt"]
+    },
+    "UserPrivateAccount": {
+      "title": "UserPrivateAccount",
+      "description": "Owner-only PII and privacy settings",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "Authenticated user email address" },
+        "shareWithGroupsOnly": { "type": "boolean", "description": "Restrict location visibility preference" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "shareWithGroupsOnly", "createdAt", "updatedAt"]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Atomic unique username registry mapping username to userId",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "friendMapId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "friendMapId", "displayName", "createdAt"]
+    },
+    "FriendCodeClaim": {
+      "title": "FriendCodeClaim",
+      "description": "Atomic unique FriendMap ID registry mapping FM code to userId",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "displayName", "createdAt"]
+    },
+    "LiveLocation": {
+      "title": "LiveLocation",
+      "description": "Voluntary live coordinates shared with accepted friends",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "username": { "type": "string" },
+        "friendMapId": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "sharingActive": { "type": "boolean" },
+        "statusNote": { "type": "string" },
+        "allowedViewerUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "username", "friendMapId", "latitude", "longitude", "accuracyMeters", "sharingActive", "allowedViewerUids", "createdAt", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend invitation and accepted connection record",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string" },
+        "senderUsername": { "type": "string" },
+        "senderDisplayName": { "type": "string" },
+        "senderFriendMapId": { "type": "string" },
+        "receiverUid": { "type": "string" },
+        "receiverUsername": { "type": "string" },
+        "receiverDisplayName": { "type": "string" },
+        "receiverFriendMapId": { "type": "string" },
+        "participantUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderUsername", "senderDisplayName", "senderFriendMapId", "receiverUid", "receiverUsername", "receiverDisplayName", "receiverFriendMapId", "participantUids", "status", "createdAt", "updatedAt"]
+    },
+    "FriendGroup": {
+      "title": "FriendGroup",
+      "description": "Private social circle or crew for organizing friends",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "accentHex": { "type": "string" },
+        "locationSharingVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "ownerUid", "memberUids", "accentHex", "locationSharingVisible", "createdAt", "updatedAt"]
+    },
+    "Meetup": {
+      "title": "Meetup",
+      "description": "Planned social meetup pin shared with invited friends",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "placeName": { "type": "string" },
+        "notes": { "type": "string" },
+        "hostUid": { "type": "string" },
+        "hostDisplayName": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "scheduledTimeText": { "type": "string" },
+        "invitedUids": { "type": "array" },
+        "attendingUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["UPCOMING", "ACTIVE", "ENDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "placeName", "notes", "hostUid", "hostDisplayName", "latitude", "longitude", "scheduledTimeText", "invitedUids", "attendingUids", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public FriendMap social profiles indexed by Auth UID"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateAccount" },
+      "description": "Owner-isolated PII and private preferences"
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique lowercase username registry"
+    },
+    "/friend_codes/{friendMapId}": {
+      "schema": { "$ref": "#/entities/FriendCodeClaim" },
+      "description": "Unique FriendMap ID registry"
+    },
+    "/live_locations/{userId}": {
+      "schema": { "$ref": "#/entities/LiveLocation" },
+      "description": "Voluntary live location pins visible only to accepted friends"
+    },
+    "/friend_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend invitations and accepted connections"
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/FriendGroup" },
+      "description": "Friend circles and groups"
+    },
+    "/meetups/{meetupId}": {
+      "schema": { "$ref": "#/entities/Meetup" },
+      "description": "Shared friend meetups and map pins"
+    }
+  }
+}
