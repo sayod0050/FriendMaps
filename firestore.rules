@@ -1,0 +1,369 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(name) {
+      return name is string && name.size() >= 3 && name.size() <= 24 && name.matches('^[a-z0-9_]+$');
+    }
+
+    function isValidFriendCode(code) {
+      return code is string && code.size() >= 6 && code.size() <= 16 && code.matches('^FM-[A-Z0-9]+$');
+    }
+
+    function isValidUidList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidUsername(data.username) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             isValidFriendCode(data.friendMapId) &&
+             data.avatarColorHex is string && data.avatarColorHex.size() >= 4 && data.avatarColorHex.size() <= 16 &&
+             data.online is bool &&
+             data.locationSharingEnabled is bool &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 160)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             isValidTimestamp(data.lastSeenAt) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPrivateAccount(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 254 &&
+             data.shareWithGroupsOnly is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUsernameClaim(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidFriendCode(data.friendMapId) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFriendCodeClaim(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidUsername(data.username) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLiveLocation(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 50 &&
+             isValidUsername(data.username) &&
+             isValidFriendCode(data.friendMapId) &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0.0 && data.accuracyMeters <= 100000.0 &&
+             data.sharingActive is bool &&
+             (!('statusNote' in data) || (data.statusNote is string && data.statusNote.size() <= 80)) &&
+             isValidUidList(data.allowedViewerUids, 100) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendRequest(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             isValidUsername(data.senderUsername) &&
+             data.senderDisplayName is string && data.senderDisplayName.size() >= 1 && data.senderDisplayName.size() <= 50 &&
+             isValidFriendCode(data.senderFriendMapId) &&
+             data.receiverUid is string && data.receiverUid.size() >= 1 && data.receiverUid.size() <= 128 &&
+             isValidUsername(data.receiverUsername) &&
+             data.receiverDisplayName is string && data.receiverDisplayName.size() >= 1 && data.receiverDisplayName.size() <= 50 &&
+             isValidFriendCode(data.receiverFriendMapId) &&
+             data.participantUids is list && data.participantUids.size() == 2 &&
+             data.senderUid in data.participantUids &&
+             data.receiverUid in data.participantUids &&
+             data.status in ['PENDING', 'ACCEPTED', 'DECLINED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGroup(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.description is string && data.description.size() <= 160 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             isValidUidList(data.memberUids, 50) &&
+             data.memberUids.size() >= 1 &&
+             data.ownerUid in data.memberUids &&
+             data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 16 &&
+             data.locationSharingVisible is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMeetup(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.placeName is string && data.placeName.size() >= 1 && data.placeName.size() <= 80 &&
+             data.notes is string && data.notes.size() <= 200 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.hostDisplayName is string && data.hostDisplayName.size() >= 1 && data.hostDisplayName.size() <= 50 &&
+             data.latitude is number && data.latitude >= -90.0 && data.latitude <= 90.0 &&
+             data.longitude is number && data.longitude >= -180.0 && data.longitude <= 180.0 &&
+             data.scheduledTimeText is string && data.scheduledTimeText.size() >= 1 && data.scheduledTimeText.size() <= 40 &&
+             isValidUidList(data.invitedUids, 50) &&
+             data.invitedUids.size() >= 1 &&
+             data.hostUid in data.invitedUids &&
+             isValidUidList(data.attendingUids, 50) &&
+             data.status in ['UPCOMING', 'ACTIVE', 'ENDED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. Public User Profiles (PII-free) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'username', 'displayName', 'friendMapId', 'avatarColorHex', 'online', 'locationSharingEnabled', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'displayName', 'friendMapId', 'bio', 'avatarColorHex', 'photoUrl', 'online', 'locationSharingEnabled', 'lastSeenAt', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().friendMapId == existing().friendMapId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName', 'bio', 'avatarColorHex', 'photoUrl', 'online', 'locationSharingEnabled', 'lastSeenAt', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Owner-isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         docId == 'account' &&
+                         request.auth.uid == userId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'email', 'shareWithGroupsOnly', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'email', 'shareWithGroupsOnly', 'createdAt', 'updatedAt']) &&
+                         isValidPrivateAccount(incoming());
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         docId == 'account' &&
+                         request.auth.uid == userId &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidPrivateAccount(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'shareWithGroupsOnly', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- 2. Unique Username Registry ---
+    match /usernames/{username} {
+      allow get: if isSignedIn() && isValidUsername(username);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidUsername(username) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'friendMapId', 'displayName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'friendMapId', 'displayName', 'createdAt']) &&
+                       isValidUsernameClaim(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidUsername(username) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().friendMapId == existing().friendMapId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUsernameClaim(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+
+      allow delete: if isSignedIn() && isValidUsername(username) && existing().userId == request.auth.uid;
+    }
+
+    // --- 3. Unique FriendMap ID Registry ---
+    match /friend_codes/{friendMapId} {
+      allow get: if isSignedIn() && isValidFriendCode(friendMapId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidFriendCode(friendMapId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'username', 'displayName', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'username', 'displayName', 'createdAt']) &&
+                       isValidFriendCodeClaim(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidFriendCode(friendMapId) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidFriendCodeClaim(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['username', 'displayName']);
+
+      allow delete: if isSignedIn() && isValidFriendCode(friendMapId) && existing().userId == request.auth.uid;
+    }
+
+    // --- 4. Voluntary Live Locations ---
+    match /live_locations/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        request.auth.uid == userId ||
+        (existing().sharingActive == true && request.auth.uid in existing().allowedViewerUids)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.userId == request.auth.uid ||
+        (resource.data.sharingActive == true && request.auth.uid in resource.data.allowedViewerUids)
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'username', 'friendMapId', 'latitude', 'longitude', 'accuracyMeters', 'sharingActive', 'allowedViewerUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'username', 'friendMapId', 'latitude', 'longitude', 'accuracyMeters', 'sharingActive', 'statusNote', 'allowedViewerUids', 'createdAt', 'updatedAt']) &&
+                       isValidLiveLocation(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().friendMapId == existing().friendMapId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidLiveLocation(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'latitude', 'longitude', 'accuracyMeters', 'sharingActive', 'statusNote', 'allowedViewerUids', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 5. Friend Requests & Accepted Connections ---
+    match /friend_requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       incoming().senderUid == request.auth.uid &&
+                       incoming().receiverUid != request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['senderUid', 'senderUsername', 'senderDisplayName', 'senderFriendMapId', 'receiverUid', 'receiverUsername', 'receiverDisplayName', 'receiverFriendMapId', 'participantUids', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['senderUid', 'senderUsername', 'senderDisplayName', 'senderFriendMapId', 'receiverUid', 'receiverUsername', 'receiverDisplayName', 'receiverFriendMapId', 'participantUids', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidFriendRequest(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidFriendRequest(incoming()) &&
+                       incoming().senderUid == existing().senderUid &&
+                       incoming().receiverUid == existing().receiverUid &&
+                       incoming().participantUids == existing().participantUids &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'PENDING' &&
+                       (
+                         (request.auth.uid == existing().receiverUid &&
+                          incoming().status in ['ACCEPTED', 'DECLINED'] &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         (request.auth.uid == existing().senderUid &&
+                          incoming().status == 'PENDING' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['senderDisplayName', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(requestId) && request.auth.uid in existing().participantUids;
+    }
+
+    // --- 6. Friend Groups ---
+    match /groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['name', 'description', 'ownerUid', 'memberUids', 'accentHex', 'locationSharingVisible', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'description', 'ownerUid', 'memberUids', 'accentHex', 'locationSharingVisible', 'createdAt', 'updatedAt']) &&
+                       isValidGroup(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       isValidGroup(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       request.auth.uid in existing().memberUids &&
+                       (
+                         (request.auth.uid == existing().ownerUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'memberUids', 'accentHex', 'locationSharingVisible', 'updatedAt'])) ||
+                         (request.auth.uid != existing().ownerUid &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(groupId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // --- 7. Meetups ---
+    match /meetups/{meetupId} {
+      allow get: if isSignedIn() && isValidId(meetupId) && request.auth.uid in existing().invitedUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.invitedUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(meetupId) &&
+                       incoming().hostUid == request.auth.uid &&
+                       request.auth.uid in incoming().invitedUids &&
+                       incoming().status in ['UPCOMING', 'ACTIVE'] &&
+                       incoming().keys().hasAll(['title', 'placeName', 'notes', 'hostUid', 'hostDisplayName', 'latitude', 'longitude', 'scheduledTimeText', 'invitedUids', 'attendingUids', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'placeName', 'notes', 'hostUid', 'hostDisplayName', 'latitude', 'longitude', 'scheduledTimeText', 'invitedUids', 'attendingUids', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidMeetup(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(meetupId) &&
+                       isValidMeetup(incoming()) &&
+                       existing().status != 'ENDED' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == existing().hostUid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'placeName', 'notes', 'latitude', 'longitude', 'scheduledTimeText', 'invitedUids', 'attendingUids', 'status', 'updatedAt'])) ||
+                         (request.auth.uid in existing().invitedUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['attendingUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(meetupId) && existing().hostUid == request.auth.uid;
+    }
+  }
+}

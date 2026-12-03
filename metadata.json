@@ -1,0 +1,6 @@
+{
+  "name": "FriendMap",
+  "description": "Social location-sharing app by S&S — SAYOD AND SUBHON. Connect with accepted friends, view online status, and voluntarily share live locations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
